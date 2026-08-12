@@ -1,12 +1,13 @@
 from flask import Flask, render_template, request
-import numpy as np
+import pandas as pd
 import joblib
 
 app = Flask(__name__)
 
-# Load model and scaler
+# Load trained model, scaler and feature order
 model = joblib.load("placement_model.pkl")
 scaler = joblib.load("scaler.pkl")
+features = joblib.load("features.pkl")
 
 
 @app.route("/")
@@ -17,91 +18,72 @@ def home():
 @app.route("/predict", methods=["POST"])
 def predict():
 
-    student_id = float(request.form["student_id"])
-    age = float(request.form["age"])
-    gender = int(request.form["gender"])
-    cgpa = float(request.form["cgpa"])
-    internships = float(request.form["internships"])
-    projects = float(request.form["projects"])
-    certifications = float(request.form["certifications"])
-    coding = float(request.form["coding"])
-    aptitude = float(request.form["aptitude"])
-    communication = float(request.form["communication"])
-    logical = float(request.form["logical"])
-    hackathons = float(request.form["hackathons"])
-    github = float(request.form["github"])
-    linkedin = float(request.form["linkedin"])
-    mock = float(request.form["mock"])
-    attendance = float(request.form["attendance"])
-    backlogs = float(request.form["backlogs"])
-    extracurricular = float(request.form["extracurricular"])
-    leadership = float(request.form["leadership"])
-    volunteer = int(request.form["volunteer"])
-    sleep = float(request.form["sleep"])
-    study = float(request.form["study"])
+    try:
 
-    branch = request.form["branch"]
-    tier = request.form["tier"]
+        # Get form values
+        data = {
+            "CGPA": float(request.form["CGPA"]),
+            "Projects": float(request.form["Projects"]),
+            "Workshops/Certifications": float(
+                request.form["Workshops_Certifications"]
+            ),
+            "AptitudeTestScore": float(
+                request.form["AptitudeTestScore"]
+            ),
+            "SoftSkillsRating": float(
+                request.form["SoftSkillsRating"]
+            ),
+            "ExtracurricularActivities": int(
+                request.form["ExtracurricularActivities"]
+            ),
+            "PlacementTraining": int(
+                request.form["PlacementTraining"]
+            ),
+            "SSC_Marks": float(
+                request.form["SSC_Marks"]
+            ),
+            "HSC_Marks": float(
+                request.form["HSC_Marks"]
+            )
+        }
 
-    # One-hot encoding
-    branch_civil = 1 if branch == "Civil" else 0
-    branch_ece = 1 if branch == "ECE" else 0
-    branch_eee = 1 if branch == "EEE" else 0
-    branch_it = 1 if branch == "IT" else 0
-    branch_mechanical = 1 if branch == "Mechanical" else 0
-    # CSE -> all zeros
+        # Create DataFrame
+        input_data = pd.DataFrame([data])
 
-    tier2 = 1 if tier == "Tier 2" else 0
-    tier3 = 1 if tier == "Tier 3" else 0
-    # Tier 1 -> all zeros
+        # Maintain exact training feature order
+        input_data = input_data[features]
 
-    features = np.array([[
-        student_id,
-        age,
-        gender,
-        cgpa,
-        internships,
-        projects,
-        certifications,
-        coding,
-        aptitude,
-        communication,
-        logical,
-        hackathons,
-        github,
-        linkedin,
-        mock,
-        attendance,
-        backlogs,
-        extracurricular,
-        leadership,
-        volunteer,
-        sleep,
-        study,
-        branch_civil,
-        branch_ece,
-        branch_eee,
-        branch_it,
-        branch_mechanical,
-        tier2,
-        tier3
-    ]])
+        # Scale input
+        input_scaled = scaler.transform(input_data)
 
-    scaled = scaler.transform(features)
+        # Prediction
+        prediction = model.predict(input_scaled)[0]
 
-    prediction = model.predict(scaled)[0]
-    probability = model.predict_proba(scaled)[0][1] * 100
+        # Probability
+        probability = model.predict_proba(input_scaled)[0][1]
 
-    if prediction == 1:
-        result = "🎉 Student is likely to be Placed"
-    else:
-        result = "❌ Student is Not Likely to be Placed"
+        if prediction == 1:
+            result = "Likely to be Placed"
+            result_class = "success"
+        else:
+            result = "Likely Not to be Placed"
+            result_class = "danger"
 
-    return render_template(
-        "index.html",
-        prediction=result,
-        probability=round(probability,2)
-    )
+        return render_template(
+            "index.html",
+            prediction=result,
+            probability=round(probability * 100, 2),
+            result_class=result_class,
+            form_data=data
+        )
+
+    except Exception as e:
+
+        return render_template(
+            "index.html",
+            error=str(e),
+            form_data={}
+        )
 
 
 if __name__ == "__main__":
