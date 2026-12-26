@@ -226,6 +226,45 @@ Open:
 http://127.0.0.1:5000/
 ```
 
+## Docker and EC2 Deployment
+
+The Docker image runs the Flask app with Gunicorn on port `8000`. It includes the trained model files, templates, and static assets; datasets and notebooks are not copied into the image.
+
+For the complete deployment walkthrough, see the [AWS deployment report](student-placement-prediction-aws-deployment-report.md). The EC2 public IP in that report is temporary and may stop working when the instance is stopped or terminated; use screenshots or the Docker Hub image as durable project evidence.
+
+### Build and push to Docker Hub
+
+Install Docker, sign in to Docker Hub, then run these commands from the project directory:
+
+```bash
+docker build -t <dockerhub-username>/student-placement-prediction:latest .
+docker login
+docker push <dockerhub-username>/student-placement-prediction:latest
+```
+
+You can test the image locally at `http://localhost:8000/`:
+
+```bash
+docker run --rm -p 8000:8000 <dockerhub-username>/student-placement-prediction:latest
+```
+
+### Pull and run on EC2
+
+Create an EC2 security group that allows inbound SSH (`22`) only from your IP address and HTTP (`80`) from the intended audience. Connect to the instance using its appropriate login name (commonly `ec2-user` on Amazon Linux or `ubuntu` on Ubuntu):
+
+```bash
+ssh -i <path-to-key.pem> <ec2-user-or-ubuntu>@<ec2-public-ip>
+```
+
+Install and start Docker on the instance using the instructions for its Linux distribution. Then pull and run the pushed image:
+
+```bash
+sudo docker pull <dockerhub-username>/student-placement-prediction:latest
+sudo docker run -d --name student-placement-prediction --restart unless-stopped -p 80:8000 <dockerhub-username>/student-placement-prediction:latest
+```
+
+Visit `http://<ec2-public-ip>/`. For a private Docker Hub repository, run `sudo docker login` on EC2 before pulling. When publishing an updated image, push it from your build machine, then run `sudo docker pull ...`, `sudo docker rm -f student-placement-prediction`, and the `docker run` command again on EC2.
+
 ## 📷 Application Preview
 ![alt text](Results/output1.png)
 ![alt text](Results/output3.png)

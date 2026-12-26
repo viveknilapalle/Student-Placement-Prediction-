@@ -1,0 +1,11 @@
+.git/
+.venv/
+venv/
+*.pem
+__pycache__/
+*.py[cod]
+*.ipynb
+Dataset/
+notebook/
+Results/
+documentation.docx
